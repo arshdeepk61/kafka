@@ -1,0 +1,31 @@
+server:
+  port: 8089                      # our REST app (not Kafka). Kafka is on 9092.
+
+spring:
+  kafka:
+    # Where to find the cluster. "bootstrap" = the first contact; the broker
+    # then tells the client about all partitions/brokers. Matches docker-compose.
+    bootstrap-servers: localhost:9092
+
+    # --- PRODUCER: how to turn key/value into bytes ---
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all                   # wait for all in-sync replicas → strongest durability
+
+    # --- CONSUMER: how to turn bytes back into objects ---
+    consumer:
+      group-id: orders-service    # default group; the @KafkaListener overrides per-listener
+      auto-offset-reset: earliest # brand-new group with no saved offset → read from the start
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        # Trust our package for JSON→object mapping, and assume OrderEvent when
+        # the record carries no type header.
+        spring.json.trusted.packages: "org.example.model"
+        spring.json.value.default.type: org.example.model.OrderEvent
+
+logging:
+  level:
+    org.example: INFO
+    org.apache.kafka: WARN        # the Kafka client is chatty; quiet it down

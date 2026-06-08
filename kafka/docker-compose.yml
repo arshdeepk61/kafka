@@ -1,0 +1,48 @@
+# ---------------------------------------------------------------------------
+# A single-node Kafka you can run on your laptop, plus a web UI to SEE it.
+#
+#   docker compose up -d      # start broker + UI in the background
+#   docker compose down       # stop and remove
+#   docker compose down -v    # ...and wipe stored messages (fresh start)
+#
+# Modern Kafka (3.x) runs in "KRaft" mode — NO ZooKeeper needed. The broker
+# is its own controller. That is why you only see one service for Kafka.
+# ---------------------------------------------------------------------------
+services:
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: kafka
+    ports:
+      - "9092:9092"          # your Spring app connects here (from the host)
+    environment:
+      # --- KRaft (controller) bits: how the node bootstraps itself ---
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller          # this one node does both jobs
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      # --- Listeners: the doors clients knock on ---
+      # PLAINTEXT:9092 = for apps. CONTROLLER:9093 = internal cluster chatter.
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+
+      # --- Single-node sanity: only 1 copy of data exists, so set replicas to 1 ---
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+
+  # A friendly dashboard to watch topics, partitions, and messages flow.
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    depends_on:
+      - kafka
+    ports:
+      - "8080:8080"          # open http://localhost:8080
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
